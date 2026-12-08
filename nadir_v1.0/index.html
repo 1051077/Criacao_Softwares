@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NADIR — protótipo de site premium 3D</title>
+<meta name="claude:search" content="Protótipo de landing page premium com cena 3D em tempo real guiada por scroll. Mostra um produto fictício, o prumo de latão NADIR, com câmera cinematográfica, luz de estúdio, sombra projetada e vista explodida. Página escura com latão, creme e azul de planta técnica. Também conhecido como site scrollytelling WebGL de produto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #15120f;
+    --cream: #f4e6d0;
+    --cream-dim: rgba(244, 230, 208, 0.72);
+    --brass: #e0b565;
+    --line: rgba(244, 230, 208, 0.28);
+    --display: "Archivo", "Arial Black", Arial, sans-serif;
+    --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+    --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--cream); }
+  body { font-family: var(--serif); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  #track { height: 900vh; }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.2s ease; }
+  #stage.ready { opacity: 1; }
+
+  header { position: fixed; top: 0; left: 0; right: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; padding: 22px clamp(18px, 3.2vw, 46px); pointer-events: none; }
+  .brand { font-family: var(--display); font-stretch: 125%; font-weight: 800; letter-spacing: 0.02em; font-size: 20px; opacity: 0; transition: opacity 0.5s; }
+  .brand.show { opacity: 1; }
+  nav { display: flex; gap: clamp(10px, 2vw, 26px); pointer-events: auto; }
+  nav button { background: none; border: 0; color: var(--cream); font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; padding: 14px 4px; min-height: 44px; cursor: pointer; border-bottom: 1px dotted transparent; }
+  nav button:hover, nav button[aria-current="true"] { border-bottom-color: var(--cream); }
+  button:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+
+  #meter { position: fixed; right: 0; top: 0; width: 3px; height: 100%; z-index: 5; background: rgba(244, 230, 208, 0.08); }
+  #meter i { display: block; width: 100%; height: 100%; background: var(--brass); transform-origin: top; transform: scaleY(0); }
+
+  .scene { position: fixed; z-index: 3; visibility: hidden; pointer-events: none; }
+  .scene.on { visibility: visible; }
+  .w { opacity: 0; will-change: opacity; }
+  .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass); margin: 0 0 18px; }
+  h1, h2, p { margin: 0; font-weight: 400; }
+  h2 { font-size: clamp(34px, 4.6vw, 68px); line-height: 1.02; letter-spacing: -0.01em; text-wrap: balance; }
+  .scene p.body { font-size: clamp(19px, 1.75vw, 27px); line-height: 1.3; color: var(--cream-dim); margin-top: 22px; max-width: 24em; text-wrap: pretty; }
+
+  /* hero */
+  #s-hero { inset: 0; }
+  #s-hero .tag { position: absolute; top: clamp(74px, 11vh, 110px); left: clamp(18px, 3.2vw, 46px); font-family: var(--mono); font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; }
+  #s-hero h1 { position: absolute; top: clamp(92px, 13vh, 132px); left: clamp(14px, 3vw, 42px); font-family: var(--display); font-stretch: 125%; font-weight: 800; font-size: clamp(64px, 15.5vw, 250px); line-height: 0.9; letter-spacing: -0.02em; }
+  #s-hero .lead { position: absolute; right: clamp(18px, 4vw, 60px); top: 50%; width: min(24em, 36vw); font-size: clamp(19px, 1.9vw, 29px); line-height: 1.25; text-shadow: 0 1px 18px rgba(0,0,0,0.55); }
+  #s-hero .card { position: absolute; left: clamp(18px, 3.2vw, 46px); bottom: clamp(22px, 5vh, 46px); width: min(290px, 70vw); padding: 18px; background: rgba(244, 230, 208, 0.12); border: 1px solid var(--line); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  #s-hero .card b { display: block; font-family: var(--mono); font-weight: 500; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px dotted var(--line); }
+  #s-hero .card span { display: block; font-size: 18px; line-height: 1.3; text-align: right; }
+  #s-hero .cue { position: absolute; bottom: clamp(22px, 5vh, 46px); left: 50%; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .cue::before { content: ""; width: 1px; height: 28px; background: var(--cream); animation: cue 1.8s ease-in-out infinite; transform-origin: top; }
+  @keyframes cue { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(0); transform-origin: bottom; } }
+
+  .side { top: 50%; transform: translateY(-50%); width: min(30em, 38vw); }
+  .side.l { left: clamp(18px, 7vw, 130px); }
+  .side.r { right: clamp(18px, 7vw, 130px); }
+
+  dl { margin: 28px 0 0; font-family: var(--mono); font-size: 13px; letter-spacing: 0.06em; }
+  dl div { display: flex; justify-content: space-between; gap: 20px; padding: 11px 0; border-bottom: 1px dotted var(--line); }
+  dt { text-transform: uppercase; color: var(--cream-dim); }
+  dd { margin: 0; text-align: right; }
+  .note { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; color: var(--cream-dim); margin-top: 14px; }
+
+  #s-end { left: 0; right: 0; bottom: clamp(26px, 7vh, 70px); text-align: center; padding: 0 20px; }
+  #s-end h2 { font-family: var(--display); font-stretch: 125%; font-weight: 800; font-size: clamp(52px, 11vw, 170px); line-height: 0.9; letter-spacing: -0.02em; }
+  #s-end p.body { margin: 14px auto 0; }
+  #s-end button { pointer-events: auto; margin-top: 24px; min-height: 48px; padding: 0 28px; background: var(--cream); color: #1a1612; border: 0; font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer; }
+  #s-end button:hover { background: var(--brass); }
+  #s-end .note { max-width: 46em; margin: 18px auto 0; }
+
+  #fallback { display: none; position: fixed; inset: 0; z-index: 9; place-items: center; padding: 30px; text-align: center; font-size: 22px; background: var(--bg); }
+  .no-gl #fallback { display: grid; }
+
+  @media (max-width: 760px), (orientation: portrait) {
+    nav button:nth-child(n+2):nth-child(-n+3) { display: none; }
+    .side { top: auto; bottom: 34px; transform: none; left: 20px !important; right: 20px !important; width: auto; }
+    #s-hero .lead { top: auto; bottom: 190px; left: 20px; right: 20px; width: auto; }
+    #s-hero .cue { display: none; }
+    #s-hero .tag { right: 20px; }
+    #s-hero h1 { top: 122px; }
+    h2 { text-shadow: 0 1px 20px rgba(0,0,0,0.7); }
+  }
+  @media (prefers-reduced-motion: reduce) { .cue::before { animation: none; } #stage { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<header>
+  <div class="brand" id="brand">NADIR</div>
+  <nav aria-label="Seções">
+    <button type="button" data-go="0">Início</button>
+    <button type="button" data-go="0.41">Detalhes</button>
+    <button type="button" data-go="0.76">Produto</button>
+    <button type="button" data-go="1">Contato</button>
+  </nav>
+</header>
+<div id="meter" aria-hidden="true"><i></i></div>
+
+<main>
+  <section class="scene" id="s-hero" data-a="-1" data-b="0.085">
+    <p class="tag">Feito para a vertical. Torneado para durar.</p>
+    <h1>NADIR</h1>
+    <p class="lead">O instrumento mais antigo da obra, tratado como joia. Um prumo de latão maciço, torneado em três peças.</p>
+    <div class="card"><b>Produto conceitual</b><span>Demonstração de site premium com cena 3D em tempo real.</span></div>
+    <div class="cue">Role para continuar</div>
+  </section>
+
+  <section class="scene side l" data-a="0.20" data-b="0.345">
+    <p class="eyebrow" data-r>Nadir-1</p>
+    <h2 data-r>A gravidade não erra.</h2>
+    <p class="body" data-r>O Nadir só dá a ela um ponto de referência à altura: 400 g de latão em equilíbrio sobre um único eixo.</p>
+  </section>
+
+  <section class="scene side l" data-a="0.365" data-b="0.455">
+    <p class="eyebrow" data-r>01 — Cabeça</p>
+    <h2 data-r>Recartilhado em losango.</h2>
+    <p class="body" data-r>Firmeza com luva ou com a mão molhada. O fio passa pelo centro exato do eixo.</p>
+  </section>
+
+  <section class="scene side r" data-a="0.465" data-b="0.555">
+    <p class="eyebrow" data-r>02 — Corpo</p>
+    <h2 data-r>Latão maciço, uma barra só.</h2>
+    <p class="body" data-r>As marcas finas do torno ficam à vista. São a assinatura do processo, não um defeito.</p>
+  </section>
+
+  <section class="scene side l" data-a="0.565" data-b="0.655">
+    <p class="eyebrow" data-r>03 — Ponta</p>
+    <h2 data-r>Aço temperado, substituível.</h2>
+    <p class="body" data-r>Rosqueada no corpo. Marca o ponto no piso sem deformar, obra após obra.</p>
+  </section>
+
+  <section class="scene side r" data-a="0.70" data-b="0.865">
+    <p class="eyebrow" data-r>Produto</p>
+    <h2 data-r>Três peças. Nenhum segredo.</h2>
+    <dl data-r-block>
+      <div><dt>Massa</dt><dd>400 g</dd></div>
+      <div><dt>Corpo</dt><dd>Latão torneado</dd></div>
+      <div><dt>Ponta</dt><dd>Aço temperado</dd></div>
+      <div><dt>Diâmetro</dt><dd>38 mm</dd></div>
+      <div><dt>Comprimento</dt><dd>115 mm</dd></div>
+      <div><dt>Fio</dt><dd>Náilon trançado, 3 m</dd></div>
+    </dl>
+    <p class="note" data-r-block>Especificações ilustrativas.</p>
+  </section>
+
+  <section class="scene" id="s-end" data-a="0.93" data-b="2">
+    <h2 data-r>NADIR</h2>
+    <p class="body" data-r>Aponta para baixo. Eleva o padrão.</p>
+    <button type="button" data-go="0">Voltar ao início</button>
+    <p class="note">Nadir é um produto fictício, criado como protótipo de site. Nada está à venda.</p>
+  </section>
+</main>
+
+<div id="track" aria-hidden="true"></div>
+
+<div id="fallback"><p>Este protótipo precisa de WebGL para exibir a cena 3D.<br>Abra em um navegador atualizado com aceleração gráfica ativada.</p></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const canvas = document.getElementById('stage');
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/* ---------- renderer ---------- */
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+} catch (e) {
+  document.documentElement.classList.add('no-gl');
+  throw e;
+}
+const DPR = Math.min(window.devicePixelRatio || 1, innerWidth < 760 ? 1.5 : 2);
+renderer.setPixelRatio(DPR);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x15120f);
+const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 120);
+
+/* ---------- procedural textures ---------- */
+function canvasTex(w, h, draw, opts = {}) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  if (opts.srgb) t.colorSpace = THREE.SRGBColorSpace;
+  if (opts.repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(opts.repeat[0], opts.repeat[1]); }
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+// lathe turning marks: one grey value per ring
+const turnTex = canvasTex(4, 1024, (g, w, h) => {
+  for (let y = 0; y < h; y++) { const v = 205 + Math.floor(rnd() * 50); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, y, w, 1); }
+}, { repeat: [1, 1] });
+
+// diamond knurl height map
+const knurlTex = canvasTex(64, 64, (g, w, h) => {
+  const img = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const u = x / w, v = y / h;
+    const a = Math.abs(Math.sin((u + v) * Math.PI)), b = Math.abs(Math.sin((u - v) * Math.PI));
+    const val = Math.pow(a * b, 0.6) * 255, i = (y * w + x) * 4;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = val; img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+}, { repeat: [44, 5] });
+
+const threadTex = canvasTex(4, 64, (g, w, h) => {
+  for (let y = 0; y < h; y++) { const v = 128 + 127 * Math.sin((y / h) * Math.PI * 2 + 0.6); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(0, y, w, 1); }
+}, { repeat: [1, 14] });
+
+// walnut desk
+const woodTex = canvasTex(1024, 1024, (g, w, h) => {
+  g.fillStyle = '#4a2f1c'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) {
+    const y = rnd() * h, len = 200 + rnd() * 800, x = rnd() * w - 200;
+    g.strokeStyle = rnd() > 0.5 ? `rgba(22,12,6,${0.05 + rnd() * 0.16})` : `rgba(150,96,54,${0.04 + rnd() * 0.1})`;
+    g.lineWidth = 0.6 + rnd() * 2.2;
+    g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + len * 0.3, y + (rnd() - 0.5) * 9, x + len * 0.7, y + (rnd() - 0.5) * 9, x + len, y + (rnd() - 0.5) * 5); g.stroke();
+  }
+}, { srgb: true, repeat: [3, 3] });
+
+/* ---------- product profile (single source of truth, units ≈ 3 cm) ---------- */
+const P = (r, y) => new THREE.Vector2(r, y);
+const tipPts = [P(0.0005, -2.25), P(0.05, -2.07), P(0.17, -1.64), P(0.19, -1.6), P(0.19, -1.58), P(0, -1.58)];
+const bodyPts = [P(0, -1.58), P(0.19, -1.58), P(0.21, -1.56)];
+for (let i = 1; i <= 14; i++) { const t = i / 14; bodyPts.push(P(0.21 + 0.39 * Math.pow(t, 0.82), -1.56 + t * 1.66)); }
+bodyPts.push(P(0.612, 0.14), P(0.585, 0.165), P(0.585, 0.205), P(0.618, 0.23), P(0.645, 0.38), P(0.66, 0.52), P(0.652, 0.64),
+  P(0.62, 0.76), P(0.55, 0.87), P(0.45, 0.95), P(0.34, 1.0), P(0.3, 1.02), P(0.3, 1.08), P(0, 1.08));
+const capPts = [P(0, 1.1), P(0.3, 1.1), P(0.36, 1.12), P(0.385, 1.16), P(0.385, 1.42), P(0.35, 1.465), P(0.17, 1.5), P(0.12, 1.58), P(0.05, 1.6), P(0, 1.6)];
+
+// blueprint sheet, with the real product profile drawn on it
+const SHEET_W = 9.4, SHEET_H = 6.6;
+const blueTex = canvasTex(2048, 1438, (g, w, h) => {
+  g.fillStyle = '#1b426f'; g.fillRect(0, 0, w, h);
+  const grd = g.createRadialGradient(w * 0.5, h * 0.5, 100, w * 0.5, h * 0.5, w * 0.7);
+  grd.addColorStop(0, 'rgba(60,120,180,0.25)'); grd.addColorStop(1, 'rgba(5,20,45,0.35)');
+  g.fillStyle = grd; g.fillRect(0, 0, w, h);
+  const s = w / 94;
+  for (let i = 0; i <= 94; i++) { g.strokeStyle = `rgba(230,240,255,${i % 10 === 0 ? 0.42 : i % 5 === 0 ? 0.22 : 0.1})`; g.lineWidth = i % 10 === 0 ? 2 : 1; g.beginPath(); g.moveTo(i * s, 0); g.lineTo(i * s, h); g.stroke(); }
+  for (let i = 0; i <= 66; i++) { g.strokeStyle = `rgba(230,240,255,${i % 10 === 0 ? 0.42 : i % 5 === 0 ? 0.22 : 0.1})`; g.lineWidth = i % 10 === 0 ? 2 : 1; g.beginPath(); g.moveTo(0, i * s); g.lineTo(w, i * s); g.stroke(); }
+  g.strokeStyle = 'rgba(240,246,255,0.85)'; g.lineWidth = 3; g.strokeRect(40, 40, w - 80, h - 80);
+  // elevation drawing (axis horizontal), upper left
+  const k = 150, ox = 520, oy = 330;
+  g.lineWidth = 3.5; g.strokeStyle = 'rgba(245,250,255,0.9)';
+  for (const sign of [1, -1]) {
+    g.beginPath();
+    [...tipPts.slice(0, 4), ...bodyPts.slice(2, -1), ...capPts.slice(1)].forEach((p, i) => { const x = ox - p.y * k, y = oy + sign * p.x * k; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+  }
+  g.setLineDash([22, 8, 4, 8]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(ox - 1.9 * k, oy); g.lineTo(ox + 2.6 * k, oy); g.stroke(); g.setLineDash([]);
+  g.lineWidth = 1.5; g.beginPath(); g.moveTo(ox + 2.25 * k, oy + 150); g.lineTo(ox - 1.6 * k, oy + 150); g.stroke();
+  for (const x of [ox + 2.25 * k, ox - 1.6 * k]) { g.beginPath(); g.moveTo(x, oy + 20); g.lineTo(x, oy + 165); g.stroke(); }
+  g.fillStyle = 'rgba(245,250,255,0.9)'; g.font = '500 30px ui-monospace, Menlo, Consolas, monospace';
+  g.fillText('115', ox + 0.2 * k, oy + 140); g.fillText('Ø38', ox - 0.9 * k, oy - 120);
+  // plan view, lower right
+  const cx = 640, cy = h - 430;
+  g.lineWidth = 3; for (const r of [0.66, 0.385, 0.3, 0.05]) { g.beginPath(); g.arc(cx, cy, r * k * 1.5, 0, Math.PI * 2); g.stroke(); }
+  g.lineWidth = 1.5; g.setLineDash([22, 8, 4, 8]);
+  g.beginPath(); g.moveTo(cx - 190, cy); g.lineTo(cx + 190, cy); g.moveTo(cx, cy - 190); g.lineTo(cx, cy + 190); g.stroke(); g.setLineDash([]);
+  // title block
+  g.lineWidth = 3; g.strokeRect(w - 640, h - 170, 600, 130);
+  g.font = '800 54px "Arial Black", Arial, sans-serif'; g.fillText('NADIR-1', w - 615, h - 88);
+  g.font = '500 24px ui-monospace, Menlo, Consolas, monospace';
+  g.fillText('PRUMO DE LATÃO · ESC 1:1 · MM', w - 615, h - 56);
+}, { srgb: true });
+
+// window-blind + foliage light cookie, drawn tiny then scaled up for soft edges
+const goboTex = canvasTex(512, 512, (g, w, h) => {
+  const s = document.createElement('canvas'); s.width = s.height = 40; const c = s.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, 40, 40);
+  c.fillStyle = '#000';
+  c.save(); c.translate(20, 20); c.rotate(-0.5);
+  for (let i = -30; i < 30; i += 9) c.fillRect(-40, i, 80, 2.6);
+  c.fillRect(-2, -40, 3, 80);
+  c.restore();
+  for (let i = 0; i < 16; i++) { c.globalAlpha = 0.75; c.beginPath(); c.ellipse(26 + rnd() * 16, rnd() * 22, 2 + rnd() * 3.5, 1 + rnd() * 2, rnd() * 3, 0, 7); c.fill(); }
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, w, h);
+}, { srgb: true });
+
+/* ---------- studio environment (reflections) ---------- */
+{
+  const env = new THREE.Scene();
+  const box = (w, h, col, pos, look = [0, 0, 0]) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(...col), side: THREE.DoubleSide }));
+    m.position.set(...pos); m.lookAt(...look); env.add(m);
+  };
+  env.add(new THREE.Mesh(new THREE.SphereGeometry(30, 24, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.035, 0.03, 0.026), side: THREE.BackSide })));
+  box(7, 7, [9, 8.4, 7.6], [0, 9, 1]);            // top softbox
+  box(2.2, 10, [7, 5.2, 3.4], [-8, 1, 2]);         // warm strip, left
+  box(1.4, 10, [2.4, 3.6, 6], [7.5, 1, -4]);       // cool rim, right back
+  box(9, 2.5, [1.3, 1.15, 1], [0, -2, 9]);         // low front fill
+  box(3, 3, [3, 2.6, 2.2], [5, 5, 7]);             // small kicker
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(env, 0.02).texture;
+  pm.dispose();
+}
+
+/* ---------- product ---------- */
+const brass = new THREE.MeshStandardMaterial({ color: 0xd9a955, metalness: 1, roughness: 0.3, roughnessMap: turnTex, bumpMap: turnTex, bumpScale: 0.6 });
+const brassKnurl = new THREE.MeshStandardMaterial({ color: 0xd9a955, metalness: 1, roughness: 0.38, bumpMap: knurlTex, bumpScale: 3.2 });
+const steel = new THREE.MeshStandardMaterial({ color: 0xb9bdc2, metalness: 1, roughness: 0.2, roughnessMap: turnTex });
+const brassThread = new THREE.MeshStandardMaterial({ color: 0xc79a4a, metalness: 1, roughness: 0.42, bumpMap: threadTex, bumpScale: 2.5 });
+const steelThread = new THREE.MeshStandardMaterial({ color: 0xa9adb2, metalness: 1, roughness: 0.4, bumpMap: threadTex, bumpScale: 2.5 });
+const metals = [brass, brassKnurl, steel, brassThread, steelThread];
+
+const lathe = (pts, mat) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 128), mat); m.castShadow = m.receiveShadow = true; return m; };
+const bob = new THREE.Group(), spin = new THREE.Group();
+bob.add(spin);
+const tipG = new THREE.Group(), capG = new THREE.Group();
+const body = lathe(bodyPts, brass);
+tipG.add(lathe(tipPts, steel));
+const tipStud = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.42, 40), steelThread); tipStud.position.y = -1.38; tipG.add(tipStud);
+capG.add(lathe(capPts, brassKnurl));
+const capStud = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.44, 40), brassThread); capStud.position.y = 0.89; capG.add(capStud);
+const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 30, 10), new THREE.MeshStandardMaterial({ color: 0xe9dcc6, roughness: 0.85 }));
+cord.position.y = 1.58 + 15; capG.add(cord);
+spin.add(body, tipG, capG);
+scene.add(bob);
+
+/* ---------- desk set ---------- */
+const desk = new THREE.Group(); scene.add(desk);
+const wood = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.62, metalness: 0, envMapIntensity: 0.5 }));
+wood.rotation.x = -Math.PI / 2; wood.receiveShadow = true; desk.add(wood);
+const sheet = new THREE.Mesh(new THREE.BoxGeometry(SHEET_W, 0.012, SHEET_H), [0, 1, 2, 3, 4, 5].map((i) => new THREE.MeshStandardMaterial(i === 2 ? { map: blueTex, roughness: 0.9, envMapIntensity: 0.35 } : { color: 0xd8d2c4, roughness: 0.9 })));
+sheet.position.set(0.9, 0.006, 0.25); sheet.rotation.y = 0.2; sheet.receiveShadow = true; sheet.castShadow = true; desk.add(sheet);
+
+{ // pencil
+  const pen = new THREE.Group();
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 4.2, 6), new THREE.MeshStandardMaterial({ color: 0x1d1c1b, roughness: 0.45, envMapIntensity: 0.8 }));
+  const coneW = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.36, 6), new THREE.MeshStandardMaterial({ color: 0xc9a071, roughness: 0.8 })); coneW.position.y = 2.28;
+  const lead = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.12, 12), new THREE.MeshStandardMaterial({ color: 0x18181a, roughness: 0.4 })); lead.position.y = 2.41;
+  const ferr = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.3, 20), brass); ferr.position.y = -2.2;
+  pen.add(shaft, coneW, lead, ferr); pen.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  pen.rotation.set(Math.PI / 2, 0, 0.9, 'YXZ'); pen.rotation.y = 0; pen.rotation.z = Math.PI / 2; pen.rotation.y = 0.62;
+  pen.position.set(-3.6, 0.09, 2.6); desk.add(pen);
+}
+{ // steel rule
+  const ruleTex = canvasTex(1024, 96, (g, w, h) => {
+    g.fillStyle = '#b9bcc0'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) { g.fillStyle = `rgba(255,255,255,${rnd() * 0.12})`; g.fillRect(0, y, w, 1); }
+    g.fillStyle = '#17181a'; g.font = '500 20px ui-monospace, Menlo, monospace';
+    for (let i = 0; i <= 150; i++) { const x = 16 + i * 6.6, L = i % 10 === 0 ? 34 : i % 5 === 0 ? 24 : 15; g.fillRect(x, 0, 1.4, L); if (i % 10 === 0 && i) g.fillText(String(i / 10), x - 6, 62); }
+  }, { srgb: true });
+  const rule = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.02, 0.7), [0, 1, 2, 3, 4, 5].map((i) => new THREE.MeshStandardMaterial(i === 2 ? { map: ruleTex, metalness: 0.9, roughness: 0.34 } : { color: 0xa9acb0, metalness: 0.9, roughness: 0.4 })));
+  rule.position.set(3.3, 0.024, -2.75); rule.rotation.y = -0.33; rule.castShadow = rule.receiveShadow = true; desk.add(rule);
+}
+
+/* ---------- lights ---------- */
+const sun = new THREE.SpotLight(0xffe2bd, 1, 60, 0.52, 0.35, 2);
+sun.position.set(-7.5, 13, -5.5); sun.target.position.set(0.6, 0, 0.4);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.radius = 5; sun.shadow.camera.near = 6; sun.shadow.camera.far = 40;
+sun.map = goboTex;
+scene.add(sun, sun.target);
+const SUN_I = 1500;
+const fill = new THREE.HemisphereLight(0x9fb6d8, 0x2a1a10, 0.5); scene.add(fill);
+const key = new THREE.DirectionalLight(0xfff0dc, 0); key.position.set(-4, 7, 6); scene.add(key);
+
+// warm halo behind the product in studio shots
+const halo = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), new THREE.MeshBasicMaterial({
+  map: canvasTex(256, 256, (g, w) => { const r = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); r.addColorStop(0, 'rgba(150,92,44,1)'); r.addColorStop(0.45, 'rgba(70,40,20,0.45)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); }, { srgb: true }),
+  transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+scene.add(halo);
+
+/* ---------- camera choreography: [progress, position, look-at] ---------- */
+const HANG = new THREE.Vector3(0, 3, 0);
+const shots = [
+  [0.00, [1.6, 12.5, 5.2], [1.0, 0, 0.5]],
+  [0.09, [1.3, 11.3, 5.9], [0.9, 0.2, 0.4]],
+  [0.24, [-0.6, 3.4, 11.5], [-1.5, 2.9, 0]],
+  [0.33, [-0.2, 3.2, 10.8], [-1.5, 2.8, 0]],
+  [0.39, [2.9, 5.0, 4.3], [-0.55, 4.2, 0]],
+  [0.44, [2.5, 4.8, 4.6], [-0.55, 4.2, 0]],
+  [0.49, [-3.6, 3.6, 4.6], [0.6, 3.2, 0]],
+  [0.54, [-3.2, 3.3, 5.0], [0.6, 3.1, 0]],
+  [0.59, [2.8, 0.7, 4.2], [-0.55, 1.45, 0]],
+  [0.64, [2.5, 0.9, 4.5], [-0.55, 1.5, 0]],
+  [0.72, [0, 2.9, 14.5], [1.9, 2.9, 0]],
+  [0.85, [-0.8, 3.0, 13.8], [1.9, 2.9, 0]],
+  [0.95, [0, 1.9, 15.4], [0, 1.15, 0]],
+  [1.00, [0, 1.9, 15.0], [0, 1.15, 0]],
+].map(([t, p, l]) => ({ t, p: new THREE.Vector3(...p), l: new THREE.Vector3(...l) }));
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
+function sampleCamera(p, portrait) {
+  let i = 0; while (i < shots.length - 2 && p > shots[i + 1].t) i++;
+  const a = shots[i], b = shots[i + 1], t = smooth(a.t, b.t, p);
+  camPos.lerpVectors(a.p, b.p, t); camLook.lerpVectors(a.l, b.l, t);
+  if (portrait) { const k = smooth(0.1, 0.24, p); camLook.x = lerp(camLook.x, 0, k); camLook.y -= 0.17 * camPos.distanceTo(camLook) * k; }
+}
+
+// resting pose on the sheet
+const qLie = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.5, Math.PI / 2 - 0.238, 'YXZ'));
+const qUp = new THREE.Quaternion();
+const pLie = new THREE.Vector3(0.75, 0.555, 0.55);
+
+/* ---------- post ---------- */
+const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, rt);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new OutputPass());
+const finish = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.5 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uTime; uniform float uVig; varying vec2 vUv;
+    float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+    void main(){
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float d = distance(vUv, vec2(0.5));
+      c *= mix(1.0, smoothstep(0.92, 0.22, d), uVig);
+      c = mix(c, c * vec3(1.03, 1.0, 0.95), 0.6);
+      c += (hash(vUv * 1000.0 + fract(uTime) * 61.0) - 0.5) * 0.038;
+      gl_FragColor = vec4(c, 1.0);
+    }`,
+});
+composer.addPass(finish);
+
+/* ---------- text reveal ---------- */
+const scenes = [...document.querySelectorAll('.scene')].map((el) => {
+  const words = [];
+  el.querySelectorAll('[data-r]').forEach((n) => {
+    const txt = n.textContent.trim().split(/\s+/); n.textContent = '';
+    txt.forEach((w, i) => { const s = document.createElement('span'); s.className = 'w'; s.textContent = w; n.append(s, i < txt.length - 1 ? ' ' : ''); words.push(s); });
+  });
+  el.querySelectorAll('[data-r-block]').forEach((n) => { n.classList.add('w'); words.push(n); });
+  return { el, a: +el.dataset.a, b: +el.dataset.b, words, last: -1 };
+});
+function updateText(p) {
+  for (const s of scenes) {
+    const span = s.b - s.a, on = p >= s.a && p <= s.b;
+    if (!on) { if (s.last !== 0) { s.el.classList.remove('on'); s.last = 0; } continue; }
+    if (s.last !== 1) { s.el.classList.add('on'); s.last = 1; }
+    const tin = s.a < 0 ? 1 : clamp01((p - s.a) / Math.min(span * 0.45, 0.06));
+    const tout = s.b > 1 ? 1 : clamp01((s.b - p) / Math.min(span * 0.2, 0.025));
+    s.el.style.opacity = tout.toFixed(3);
+    const n = s.words.length;
+    for (let i = 0; i < n; i++) s.words[i].style.opacity = clamp01(tin * (n + 5) - i - (n ? 0 : 0)) .toFixed(3);
+    if (!n) continue;
+  }
+}
+
+/* ---------- scroll + loop ---------- */
+const brandEl = document.getElementById('brand'), meter = document.querySelector('#meter i');
+const navBtns = [...document.querySelectorAll('nav button')];
+const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
+document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
+  scrollTo({ top: +b.dataset.go * maxScroll(), behavior: reduced ? 'auto' : 'smooth' });
+}));
+
+let portrait = false;
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); composer.setPixelRatio(DPR); composer.setSize(w, h);
+  camera.aspect = w / h; portrait = camera.aspect < 0.9;
+  camera.fov = portrait ? 46 : camera.aspect < 1.5 ? 32 : 28; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+let sp = scrollY / maxScroll(), last = performance.now();
+const tmp = new THREE.Vector3();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const target = clamp01(scrollY / maxScroll());
+  sp = reduced ? target : sp + (target - sp) * (1 - Math.exp(-dt * 5.5));
+  if (Math.abs(target - sp) < 0.00005) sp = target;
+  const p = sp, time = now / 1000;
+
+  const lift = smooth(0.09, 0.25, p);
+  const explode = smooth(0.66, 0.74, p) * (1 - smooth(0.86, 0.93, p));
+  const sway = reduced ? 0 : smooth(0.9, 1, p);
+
+  bob.position.lerpVectors(pLie, HANG, lift);
+  bob.position.y += Math.sin(lift * Math.PI) * 1.2;
+  bob.quaternion.slerpQuaternions(qLie, qUp, lift);
+  bob.position.x += Math.sin(time * 1.25) * 0.22 * sway;
+  bob.rotation.z += Math.sin(time * 1.25) * -0.018 * sway;
+  spin.rotation.y = p * Math.PI * 3.2 + (reduced ? 0 : time * 0.06 * lift);
+  tipG.position.y = -0.85 * explode; capG.position.y = 0.95 * explode;
+  cord.scale.y = Math.max(0.0001, smooth(0.1, 0.22, p)); cord.position.y = 1.58 + 15 * cord.scale.y;
+
+  desk.position.y = -lift * lift * 26; desk.visible = lift < 0.999;
+  sun.intensity = SUN_I * (1 - smooth(0.1, 0.24, p));
+  sun.castShadow = sun.intensity > 1;
+  fill.intensity = lerp(0.5, 0.12, lift);
+  key.intensity = 1.3 * lift;
+  const envI = lerp(0.75, 1.25, lift); for (const m of metals) m.envMapIntensity = envI;
+
+  sampleCamera(p, portrait);
+  camera.position.copy(camPos); camera.lookAt(camLook);
+  tmp.subVectors(bob.position, camera.position).normalize();
+  halo.position.copy(bob.position).addScaledVector(tmp, 6); halo.position.y += 0.2; halo.quaternion.copy(camera.quaternion);
+  halo.material.opacity = 0.5 * smooth(0.16, 0.3, p);
+
+  finish.uniforms.uTime.value = reduced ? 0 : time;
+  finish.uniforms.uVig.value = lerp(0.42, 0.7, lift);
+  composer.render();
+
+  updateText(p);
+  brandEl.classList.toggle('show', p > 0.1);
+  meter.style.transform = `scaleY(${p.toFixed(4)})`;
+  const idx = p < 0.34 ? 0 : p < 0.67 ? 1 : p < 0.9 ? 2 : 3;
+  navBtns.forEach((b, i) => b.setAttribute('aria-current', i === idx ? 'true' : 'false'));
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame((t) => { last = t; canvas.classList.add('ready'); frame(t); });
+window.__nadir = { ready: true };
+</script>
+</body>
+</html>
